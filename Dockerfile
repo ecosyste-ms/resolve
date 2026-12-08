@@ -91,20 +91,8 @@ RUN ARCH=$(dpkg --print-architecture | sed 's/amd64/x64/') && \
       | tar -xJ -C /usr/local --strip-components=1
 RUN npm install -g yarn pnpm
 
-# Bun
-RUN curl -fsSL https://bun.sh/install | bash
-ENV PATH="/root/.bun/bin:${PATH}"
-
 # Poetry
 RUN pip3 install --break-system-packages poetry
-
-# uv
-RUN curl -LsSf https://astral.sh/uv/install.sh | sh
-ENV PATH="/root/.local/bin:${PATH}"
-
-# Rust + cargo
-RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
-ENV PATH="/root/.cargo/bin:${PATH}"
 
 # Go
 COPY --from=go-builder /usr/local/go /usr/local/go
@@ -124,10 +112,6 @@ RUN DART_ARCH=$(dpkg --print-architecture | sed 's/amd64/x64/;s/arm64/arm64/') &
 RUN unzip -q /tmp/dart.zip -d /opt && rm /tmp/dart.zip
 ENV PATH="/opt/dart-sdk/bin:${PATH}"
 
-# Mix (hex/rebar for the elixir installed above)
-RUN mix local.hex --force
-RUN mix local.rebar --force
-
 # Swift
 RUN SWIFT_ARCH=$(dpkg --print-architecture | sed 's/amd64/x86_64/;s/arm64/aarch64/') && \
     if [ "$SWIFT_ARCH" = "x86_64" ]; then \
@@ -137,11 +121,6 @@ RUN SWIFT_ARCH=$(dpkg --print-architecture | sed 's/amd64/x86_64/;s/arm64/aarch6
       curl -fsSL https://download.swift.org/swift-6.0.3-release/ubuntu2204-aarch64/swift-6.0.3-RELEASE/swift-6.0.3-RELEASE-ubuntu22.04-aarch64.tar.gz \
         | tar xz --strip-components=1 -C /usr; \
     fi
-
-# Deno
-RUN curl -fsSL https://deno.land/install.sh | sh
-ENV DENO_DIR="/root/.deno"
-ENV PATH="/root/.deno/bin:${PATH}"
 
 # Conda (miniconda)
 RUN ARCH=$(uname -m) && \
@@ -156,6 +135,29 @@ RUN chmod +x /usr/local/bin/lein
 # Conan (C/C++)
 RUN pip3 install --break-system-packages conan
 
+RUN useradd --create-home app
+USER app
+
+# Bun
+RUN curl -fsSL https://bun.sh/install | bash
+ENV PATH="/home/app/.bun/bin:${PATH}"
+
+# uv
+RUN curl -LsSf https://astral.sh/uv/install.sh | sh
+ENV PATH="/home/app/.local/bin:${PATH}"
+
+# Rust + cargo
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+ENV PATH="/home/app/.cargo/bin:${PATH}"
+
+# Mix (hex/rebar for the elixir installed above)
+RUN mix local.hex --force
+RUN mix local.rebar --force
+
+# Deno
+RUN curl -fsSL https://deno.land/install.sh | sh
+ENV PATH="/home/app/.deno/bin:${PATH}"
+
 # Copy Go resolve binary
 COPY --from=go-builder /resolve-bin /usr/local/bin/resolve
 
@@ -166,5 +168,10 @@ COPY --from=app-builder $APP_ROOT/public/assets $APP_ROOT/public/assets
 COPY --from=app-builder $APP_ROOT/tmp/cache $APP_ROOT/tmp/cache
 
 ENV RUBY_YJIT_ENABLE=1
+
+USER root
+RUN mkdir -p tmp/pids log \
+ && chown -R app tmp log db/schema.rb
+USER app
 
 CMD ["bin/docker-start"]
