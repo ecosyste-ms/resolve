@@ -171,7 +171,7 @@ ENV RUBY_YJIT_ENABLE=1
 
 USER root
 RUN mkdir -p tmp/pids log \
- && chown -R app tmp log db/schema.rb
+ && chown -R app tmp log db/schema.rb "$(env -u GEM_HOME ruby -e 'print Gem.default_dir')"
 USER app
 
 CMD ["bin/docker-start"]
